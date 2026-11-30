@@ -121,6 +121,7 @@ label{font-size:15px;line-height:1.7}
 <a class="tile" href="#market" onclick="show('market',null);return false"><span class="ico">📈</span><span><b>تحلیل بازار</b><small>ثبت قیمت و نرخ ارز</small></span></a>
 <a class="tile" href="#exportguide" onclick="show('exportguide',null);return false"><span class="ico">🚚</span><span><b>راهنمای عملیات صادرات</b><small>بهداشت، بسته‌بندی، بارگیری و اسناد</small></span></a>
 <a class="tile" href="#ai" onclick="show('ai',null);return false"><span class="ico">✨</span><span><b>دستیار هوشمند</b><small>ورود به گفت‌وگو با هوش مصنوعی</small></span></a>
+<a class="tile" href="#indexbot" onclick="show('indexbot',null);return false"><span class="ico">🔎</span><span><b>بازرس هوشمند ایندکس</b><small>خزش صفحات، خطایابی و گزارش فنی</small></span></a>
 </div></section>
 <section id="inventory" class="hidden"><h2 class="section">مدیریت موجودی موسیر</h2><div class="panel"><div class="field"><label>موجودی قابل عرضه (کیلوگرم)</label><input id="stock" type="number" min="0" value="8000"></div><button onclick="saveStock()">ذخیره موجودی</button><p class="muted">مقدار اولیه بر اساس اطلاعات فعلی سایت وارد شده؛ هر زمان می‌توانی اصلاحش کنی.</p></div></section>
 <section id="buyers" class="hidden"><h2 class="section">بانک خریداران</h2><div class="panel"><div class="field"><label>نام شخص یا شرکت *</label><input id="bname" placeholder="نام شرکت یا خریدار"></div><div class="row"><div class="field"><label>کشور / شهر</label><input id="bcountry" placeholder="مثلاً عراق"></div><div class="field"><label>شماره تماس / واتساپ</label><input id="bphone" placeholder="+964..."></div></div><div class="field"><label>نوع خریدار</label><select id="btype"><option>واردکننده</option><option>عمده‌فروش</option><option>صنایع غذایی</option><option>صادرکننده</option><option>سایر</option></select></div><div class="field"><label>یادداشت</label><textarea id="bnote" placeholder="محصول موردنیاز، حجم خرید و..."></textarea></div><button onclick="addBuyer()">ثبت خریدار</button></div><div class="panel" style="margin-top:12px"><h3>فهرست خریداران</h3><div id="buyersList" class="muted">هنوز خریداری ثبت نشده است.</div></div></section>
@@ -149,6 +150,21 @@ label{font-size:15px;line-height:1.7}
 </div>
 </section>
 
+<section id="indexbot" class="hidden">
+<h2 class="section">بازرس هوشمند ایندکس موسیر زاگرس</h2>
+<div class="notice"><b>محدوده بررسی:</b> هشت صفحه عمومی، sitemap.xml و robots.txt. این ابزار وضعیت فنی را بررسی می‌کند؛ ایندکس واقعی گوگل فقط از Search Console قابل تأیید است.</div>
+<div class="grid">
+<div class="stat"><small>صفحات هدف</small><strong id="ibTotal">۸</strong><small>فهرست تعریف‌شده</small></div>
+<div class="stat"><small>بررسی موفق</small><strong id="ibOk">—</strong><small>آخرین نوبت</small></div>
+<div class="stat"><small>ایرادهای فنی</small><strong id="ibIssues">—</strong><small>نیازمند رسیدگی</small></div>
+<div class="stat"><small>وضعیت گوگل</small><strong style="font-size:17px">نیازمند GSC</strong><small>از این صفحه قابل حدس نیست</small></div>
+</div>
+<div class="panel"><h3>اجرای بررسی فنی</h3><p class="muted">بررسی پاسخ HTTP، عنوان، توضیحات، زبان، canonical، robots، تیتر اصلی و لینک‌های داخلی.</p><div class="row"><button id="ibScan" type="button" onclick="runIndexAudit()">شروع بررسی کامل</button><button class="btn light" type="button" onclick="downloadIndexAudit()">دریافت گزارش JSON</button></div><p id="ibStatus" class="muted" aria-live="polite">هنوز گزارشی اجرا نشده است.</p></div>
+<div class="panel"><h3>نتیجه صفحات</h3><div id="ibResults" class="muted">پس از اجرا، جزئیات نمایش داده می‌شود.</div></div>
+<div class="panel"><h3>نقشه سایت و robots.txt</h3><div id="ibMap" class="muted">هنوز بررسی نشده است.</div></div>
+<div class="panel"><h3>فهرست اصلاحات پیشنهادی</h3><p class="muted">این نسخه فقط پیشنهاد می‌دهد و هیچ فایل یا محتوایی را خودکار تغییر نمی‌دهد. اصلاحات پس از بررسی گزارش و تأیید مدیر منتشر می‌شوند.</p><div id="ibFixes" class="muted">پس از اسکن نمایش داده می‌شود.</div></div>
+<div class="notice">این نسخه به Google Search Console یا توکن GitHub متصل نیست؛ بنابراین درخواست ایندکس نمی‌فرستد و فایل‌های مخزن را بازنویسی نمی‌کند. برای این قابلیت‌ها اتصال امن سمت سرور لازم است.</div>
+</section>
 <section id="exportguide" class="hidden"><h2 class="section">راهنمای عملیات صادرات</h2>
 <div class="panel"><h3>۱. کنترل کیفیت و بهداشت</h3><p>محصول از نظر ظاهر، پاکیزگی، یکنواختی و مواد خارجی بازبینی شود. محیط، سطح کار و ابزار تمیز و خشک باشند. محموله دور از رطوبت، گردوغبار، حشرات و مواد شیمیایی نگهداری شود.</p></div>
 <div class="panel"><h3>۲. بسته‌بندی و شناسه محموله</h3><p>نوع بسته فله یا بسته‌بندی طبق سفارش تعیین شود. وزن خالص و ناخالص، تعداد بسته‌ها و شماره بچ ثبت شود. بسته‌ها سالم، خشک، محکم و مناسب تماس با مواد غذایی باشند. برچسب مطابق مقررات کشور مقصد تنظیم شود.</p></div>
@@ -241,7 +257,7 @@ async function runIndexAudit(){
   try{
    const x=await ibFetch('robots.txt');robots.ok=x.res.ok;robots.status=x.res.status;robots.text=x.text;
    if(!robots.ok)robots.issues.push('دریافت robots.txt ناموفق: '+x.res.status);
-   else if(!/Sitemap:\\s*https?:\\/\\//i.test(x.text))robots.issues.push('نشانی sitemap در robots.txt معرفی نشده است');
+   else if(!x.text.toLowerCase().includes('sitemap: https://') && !x.text.toLowerCase().includes('sitemap: http://'))robots.issues.push('نشانی sitemap در robots.txt معرفی نشده است');
   }catch(e){robots.issues.push('خطا در خواندن robots.txt: '+e.message)}
   const issues=results.reduce((n,r)=>n+r.issueCount,0)+sitemap.issues.length+robots.issues.length;
   ibLastReport={createdAt:new Date().toISOString(),base:IB_BASE,pages:results,sitemap,robots,technicalIssueCount:issues,googleIndexStatus:'برای تشخیص دقیق به Google Search Console نیاز است'};
