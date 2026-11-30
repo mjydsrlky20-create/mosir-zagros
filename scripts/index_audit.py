@@ -145,6 +145,57 @@ def main():
         report["pages"].append(item)
         time.sleep(0.15)
 
+
+    # Optional Google Search Console URL Inspection (read-only).
+    # Requires a service-account JSON in GSC_SERVICE_ACCOUNT_JSON and that
+    # service account being added to the exact Search Console property.
+    gsc_secret = __import__("os").environ.get("GSC_SERVICE_ACCOUNT_JSON", "").strip()
+    if gsc_secret:
+        try:
+            from google.oauth2 import service_account
+            from google.auth.transport.requests import AuthorizedSession
+            info = json.loads(gsc_secret)
+            creds = service_account.Credentials.from_service_account_info(
+                info, scopes=["https://www.googleapis.com/auth/webmasters.readonly"])
+            session = AuthorizedSession(creds)
+            inspected = []
+            for url in expected_urls:
+                try:
+                    response = session.post(
+                        "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+                        json={"inspectionUrl": url, "siteUrl": BASE, "languageCode": "fa-IR"},
+                        timeout=TIMEOUT)
+                    payload = response.json()
+                    if response.status_code != 200:
+                        inspected.append({"url": url, "error": payload.get("error", {}).get("message", f"HTTP {response.status_code}")})
+                    else:
+                        status = payload.get("inspectionResult", {}).get("indexStatusResult", {})
+                        inspected.append({
+                            "url": url, "verdict": status.get("verdict"),
+                            "coverage_state": status.get("coverageState"),
+                            "indexing_state": status.get("indexingState"),
+                            "last_crawl_time": status.get("lastCrawlTime"),
+                            "robots_txt_state": status.get("robotsTxtState"),
+                            "page_fetch_state": status.get("pageFetchState"),
+                            "google_canonical": status.get("googleCanonical"),
+                            "user_canonical": status.get("userCanonical"),
+                        })
+                except Exception as e:
+                    inspected.append({"url": url, "error": str(e)})
+                time.sleep(0.2)
+            report["google_search_console"] = {
+                "connected": True,
+                "mode": "read-only URL Inspection API; it reports Google's known status but does not request indexing",
+                "inspections": inspected,
+            }
+        except Exception as e:
+            report["google_search_console"] = {"connected": False, "error": str(e)}
+    else:
+        report["google_search_console"] = {
+            "connected": False,
+            "note": "Add the GSC_SERVICE_ACCOUNT_JSON repository secret after granting the service account access to this Search Console property."
+        }
+
     page_issues = sum(len(p["issues"]) for p in report["pages"])
     site_issues = len(sm_errors) + len(rb_issues)
     report["summary"] = {
