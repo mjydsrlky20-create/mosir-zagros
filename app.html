@@ -152,6 +152,21 @@ label{font-size:15px;line-height:1.7}
 
 <section id="indexbot" class="hidden">
 <h2 class="section">بازرس هوشمند ایندکس موسیر زاگرس</h2>
+<div class="panel" id="botLivePanel" style="border:2px solid #d6b36a">
+ <div class="row" style="align-items:center"><h3 style="margin:0;flex:1">وضعیت زنده ربات</h3><span id="botLiveBadge" class="tag">در حال دریافت وضعیت…</span></div>
+ <p id="botLiveState" aria-live="polite">در حال دریافت آخرین اجرای ثبت‌شده از GitHub…</p>
+ <div style="height:14px;background:#e8eee9;border-radius:20px;overflow:hidden"><div id="botLiveBar" style="height:100%;width:0%;background:#17624c;border-radius:20px;transition:width .4s"></div></div>
+ <p style="margin:6px 0"><b id="botLivePercent">۰٪</b> <span class="muted">پیشرفت آخرین نوبت اجرا (بر اساس مراحل واقعی GitHub Actions)</span></p>
+ <div class="grid" style="margin:10px 0">
+  <div class="stat"><small>آخرین اجرا</small><strong id="botLiveWhen" style="font-size:15px">—</strong></div>
+  <div class="stat"><small>نتیجه</small><strong id="botLiveResult" style="font-size:15px">—</strong></div>
+ </div>
+ <h3>کارهایی که ربات انجام می‌دهد</h3>
+ <div id="botLiveTasks" class="muted">در انتظار دریافت گزارش…</div>
+ <p id="botLiveRefresh" class="muted">به‌روزرسانی خودکار هر ۵ دقیقه هنگام باز بودن پنل</p>
+ <button type="button" class="btn light" onclick="refreshBotLive(true)">به‌روزرسانی همین الان</button>
+ <p class="muted">این درصد فقط پیشرفت آخرین اجرای زمان‌بندی‌شده را نشان می‌دهد، نه درصد ایندکس‌شدن صفحات در گوگل. اجرای زمان‌بندی‌شده ساعتی است؛ برای ادامه پایش، پنل لازم نیست باز بماند.</p>
+</div>
 <div class="notice"><b>محدوده بررسی:</b> هشت صفحه عمومی، sitemap.xml و robots.txt. این ابزار وضعیت فنی را بررسی می‌کند؛ ایندکس واقعی گوگل فقط از Search Console قابل تأیید است.</div>
 <div class="grid">
 <div class="stat"><small>صفحات هدف</small><strong id="ibTotal">۸</strong><small>فهرست تعریف‌شده</small></div>
@@ -197,6 +212,53 @@ function makeAITask(kind){
 async function copyAITask(){const v=$('aiPrompt').value.trim();if(!v)return alert('ابتدا یکی از مأموریت‌ها را انتخاب کن.');try{await navigator.clipboard.writeText(v);$('aiStatus').textContent='دستور کپی شد؛ حالا آن را در ChatGPT اجرا کن.'}catch(e){$('aiPrompt').focus();$('aiPrompt').select();$('aiStatus').textContent='متن انتخاب شد؛ از گزینه کپی مرورگر استفاده کن.'}}
 function refresh(){let n=Number(localStorage.getItem('mz_stock')||8000);$('stockView').textContent=n.toLocaleString('fa-IR')+' kg';$('stock').value=n;$('buyerCount').textContent=read('buyers').length.toLocaleString('fa-IR');$('followCount').textContent=read('follows').length.toLocaleString('fa-IR');$('buyersList').innerHTML=read('buyers').map(b=>'<div class="item"><b>'+esc(b.name)+'</b><br><span class="muted">'+esc(b.country)+' · '+esc(b.type)+' · '+esc(b.phone)+'</span></div>').join('')||'هنوز خریداری ثبت نشده است.';$('followList').innerHTML=read('follows').map(f=>'<div class="item"><b>'+esc(f.name)+'</b><br>'+esc(f.action)+'<br><span class="muted">'+esc(f.date)+'</span></div>').join('')||'پیگیری ثبت نشده است.';$('marketList').innerHTML=read('market').map(m=>'<div class="item">'+esc(m.price)+' تومان · '+esc(m.date)+'<br><span class="muted">'+esc(m.source)+'</span></div>').join('')}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* Live GitHub Actions status: refreshes from the public workflow API */
+const BOT_REPO='mjydsrlky20-create/mosir-zagros';
+const BOT_API='https://api.github.com/repos/'+BOT_REPO;
+const botFa=n=>Number(n||0).toLocaleString('fa-IR');
+const botEsc=s=>String(s||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+function botStatusFa(s){
+ const m={queued:'در صف اجرا',in_progress:'در حال اجرا',completed:'پایان‌یافته',success:'موفق',failure:'ناموفق',cancelled:'لغوشده',skipped:'ردشده',action_required:'نیازمند اقدام'};
+ return m[s]||s||'نامشخص';
+}
+async function refreshBotLive(manual){
+ const state=$('botLiveState'); if(!state)return;
+ if(manual)state.textContent='در حال دریافت وضعیت واقعی از GitHub…';
+ try{
+  const rr=await fetch(BOT_API+'/actions/workflows/index-audit.yml/runs?per_page=1',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(!rr.ok)throw new Error('GitHub API HTTP '+rr.status);
+  const rd=await rr.json();const run=(rd.workflow_runs||[])[0];
+  if(!run){state.textContent='هنوز اجرای ثبت‌شده‌ای برای این گردش‌کار پیدا نشد.';return}
+  $('botLiveWhen').textContent=new Date(run.updated_at||run.created_at).toLocaleString('fa-IR');
+  $('botLiveResult').textContent=botStatusFa(run.conclusion||run.status);
+  $('botLiveBadge').textContent=botStatusFa(run.status);
+  $('botLiveBadge').style.background=run.status==='in_progress'?'#fff1cf':'#eaf2ec';
+  $('botLiveBadge').style.color=run.status==='in_progress'?'#805400':'#103f32';
+  $('botLiveState').textContent='آخرین اجرا: '+(run.event==='schedule'?'زمان‌بندی خودکار ساعتی':run.event==='push'?'پس از تغییر فایل‌ها':'اجرای دستی')+' · شماره اجرا '+botFa(run.run_number);
+  const jr=await fetch(BOT_API+'/actions/runs/'+run.id+'/jobs?per_page=100',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(!jr.ok)throw new Error('دریافت مراحل اجرا ناموفق بود (HTTP '+jr.status+')');
+  const jd=await jr.json();const jobs=jd.jobs||[];let steps=[];
+  jobs.forEach(j=>(j.steps||[]).forEach(s=>steps.push({name:s.name,status:s.status,conclusion:s.conclusion})));
+  const total=steps.length,done=steps.filter(s=>s.status==='completed').length,active=steps.filter(s=>s.status==='in_progress').length;
+  let pct=total?Math.round((done+active*.5)/total*100):(run.status==='completed'?100:run.status==='in_progress'?10:0);
+  if(run.status==='completed'&&run.conclusion==='success')pct=100;
+  $('botLivePercent').textContent=botFa(pct)+'٪';$('botLiveBar').style.width=pct+'%';
+  if(!steps.length){$('botLiveTasks').textContent='جزئیات مراحل در دسترس نیست؛ وضعیت کلی اجرا از GitHub دریافت شد.'}
+  else{
+   $('botLiveTasks').innerHTML=steps.map(s=>{
+    const icon=s.status==='completed'?(s.conclusion==='success'?'✓':s.conclusion==='skipped'?'↷':'!'):s.status==='in_progress'?'◌':'○';
+    return '<div class="item"><b>'+icon+' '+botEsc(s.name)+'</b><span class="muted"> — '+botStatusFa(s.conclusion||s.status)+'</span></div>';
+   }).join('');
+  }
+  $('botLiveRefresh').textContent='آخرین دریافت وضعیت: '+new Date().toLocaleTimeString('fa-IR')+' · به‌روزرسانی خودکار هر ۵ دقیقه';
+ }catch(e){
+  $('botLiveBadge').textContent='اتصال ناموفق';$('botLiveState').textContent='وضعیت زنده فعلاً دریافت نشد: '+(e.message||e)+'. ممکن است محدودیت موقت API باشد.';
+  $('botLiveRefresh').textContent='برای تلاش دوباره، دکمه به‌روزرسانی را بزن.';
+ }
+}
+refreshBotLive(false);
+setInterval(()=>{if(document.visibilityState!=='hidden')refreshBotLive(false)},300000);
 
 /* Mosir Zagros Index Auditor v1 — read-only diagnostics */
 const IB_BASE=location.href.split('#')[0].replace(/app\.html(?:\?.*)?$/,'');
