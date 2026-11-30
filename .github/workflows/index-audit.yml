@@ -27,6 +27,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Run safe automatic repairs
         run: |
           python scripts/auto_repair.py
@@ -39,10 +43,6 @@ jobs:
           else
             echo "No safe sitemap/robots repair needed."
           fi
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Install optional Search Console client
         run: python -m pip install google-auth requests
       - name: Audit public website
