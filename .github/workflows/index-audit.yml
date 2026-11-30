@@ -2,6 +2,14 @@ name: Mosir Zagros Index Audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/index-audit.yml"
+      - "scripts/index_audit.py"
+      - "*.html"
+      - "sitemap.xml"
+      - "robots.txt"
   schedule:
     - cron: "17 4 * * *"
 
