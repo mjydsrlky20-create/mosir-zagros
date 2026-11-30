@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Read-only technical SEO and indexability audit for Mosir Zagros."""
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+
+BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
+EXPECTED = [
+    "", "index-ar.html", "wholesale.html", "wholesale-en.html",
+    "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
+]
+TIMEOUT = 25
+UA = "MosirZagrosIndexAuditor/1.0 (+https://github.com/mjydsrlky20-create/mosir-zagros)"
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.title = ""
+        self.in_title = False
+        self.meta = {}
+        self.canonical = []
+        self.h1_count = 0
+        self.in_h1 = False
+        self.h1_text = ""
+        self.lang = ""
+        self.hreflang = []
+        self.links = []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "html":
+            self.lang = a.get("lang", "")
+        if tag == "title":
+            self.in_title = True
+        if tag == "h1":
+            self.h1_count += 1
+            self.in_h1 = True
+        if tag == "meta" and a.get("name"):
+            self.meta[a["name"].lower()] = a.get("content", "")
+        if tag == "link" and "canonical" in a.get("rel", "").lower().split():
+            self.canonical.append(a.get("href", ""))
+        if tag == "link" and a.get("hreflang"):
+            self.hreflang.append({"lang": a["hreflang"], "href": a.get("href", "")})
+        if tag == "a" and a.get("href"):
+            self.links.append(a["href"])
+    def handle_endtag(self, tag):
+        if tag == "title": self.in_title = False
+        if tag == "h1": self.in_h1 = False
+    def handle_data(self, data):
+        if self.in_title: self.title += data
+        if self.in_h1: self.h1_text += data
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xml,text/plain,*/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as res:
+            body = res.read()
+            return {"status": res.status, "final_url": res.geturl(),
+                    "content_type": res.headers.get("Content-Type", ""),
+                    "body": body, "error": None}
+    except urllib.error.HTTPError as e:
+        return {"status": e.code, "final_url": e.geturl(), "content_type": e.headers.get("Content-Type", ""),
+                "body": e.read(), "error": "HTTP error"}
+    except Exception as e:
+        return {"status": None, "final_url": url, "content_type": "", "body": b"", "error": str(e)}
+
+def normalize(url):
+    p = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path or "/", "", ""))
+
+def main():
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "site": BASE,
+        "mode": "read-only; no site files are modified and no Google indexing is guaranteed",
+        "pages": [], "sitemap": {}, "robots": {}, "summary": {},
+    }
+    sm_url = urllib.parse.urljoin(BASE, "sitemap.xml")
+    sm = fetch(sm_url)
+    sm_urls = []
+    sm_errors = []
+    if sm["status"] != 200:
+        sm_errors.append(f"sitemap.xml returned HTTP {sm['status']}")
+    else:
+        try:
+            root = ET.fromstring(sm["body"])
+            sm_urls = [el.text.strip() for el in root.iter() if el.tag.endswith("}loc") or el.tag == "loc" if el.text]
+            if not sm_urls:
+                sm_errors.append("No <loc> URLs found in sitemap")
+        except Exception as e:
+            sm_errors.append("Invalid sitemap XML: " + str(e))
+    expected_urls = [urllib.parse.urljoin(BASE, p) for p in EXPECTED]
+    missing = [u for u in expected_urls if normalize(u) not in {normalize(x) for x in sm_urls}]
+    if missing:
+        sm_errors.append(f"{len(missing)} expected page(s) missing from sitemap")
+    report["sitemap"] = {"url": sm_url, "http_status": sm["status"], "url_count": len(sm_urls),
+                         "expected_pages_missing": missing, "issues": sm_errors}
+
+    rb_url = urllib.parse.urljoin(BASE, "robots.txt")
+    rb = fetch(rb_url)
+    rb_text = rb["body"].decode("utf-8", "replace")
+    rb_issues = []
+    if rb["status"] != 200: rb_issues.append(f"robots.txt returned HTTP {rb['status']}")
+    if "sitemap:" not in rb_text.lower(): rb_issues.append("Sitemap directive not found in robots.txt")
+    report["robots"] = {"url": rb_url, "http_status": rb["status"], "sitemap_directive_found": "sitemap:" in rb_text.lower(), "issues": rb_issues}
+
+    # Check every expected URL plus any additional URL listed in the sitemap.
+    targets = list(dict.fromkeys(expected_urls + sm_urls))
+    for url in targets:
+        item = {"url": url, "issues": []}
+        result = fetch(url)
+        item["http_status"] = result["status"]
+        item["final_url"] = result["final_url"]
+        if result["status"] != 200:
+            item["issues"].append(f"Page returned HTTP {result['status']}")
+        try:
+            parser = PageParser()
+            parser.feed(result["body"].decode("utf-8", "replace"))
+            title = re.sub(r"\s+", " ", parser.title).strip()
+            description = parser.meta.get("description", "").strip()
+            robots = parser.meta.get("robots", "").strip()
+            canonical = parser.canonical[0] if parser.canonical else ""
+            item.update({"title": title, "description": description, "robots": robots,
+                         "canonical": canonical, "language": parser.lang, "h1_count": parser.h1_count,
+                         "internal_link_count": sum(1 for h in parser.links if h.startswith("/") or h.startswith(BASE)),
+                         "hreflang_count": len(parser.hreflang)})
+            if not title: item["issues"].append("Missing title")
+            if not description: item["issues"].append("Missing meta description")
+            if re.search(r"\b(noindex|none)\b", robots, re.I): item["issues"].append("Robots meta blocks indexing: " + robots)
+            if not robots: item["issues"].append("Robots meta not explicitly set (review)")
+            if not canonical: item["issues"].append("Missing canonical")
+            elif normalize(urllib.parse.urljoin(url, canonical)) != normalize(url):
+                item["issues"].append("Canonical does not point to this URL")
+            if not parser.lang: item["issues"].append("Missing html lang attribute")
+            if parser.h1_count == 0: item["issues"].append("Missing H1")
+            if item["internal_link_count"] == 0: item["issues"].append("No obvious internal links found")
+        except Exception as e:
+            item["issues"].append("HTML parsing failed: " + str(e))
+        report["pages"].append(item)
+        time.sleep(0.15)
+
+    page_issues = sum(len(p["issues"]) for p in report["pages"])
+    site_issues = len(sm_errors) + len(rb_issues)
+    report["summary"] = {
+        "pages_checked": len(report["pages"]),
+        "http_200_pages": sum(1 for p in report["pages"] if p.get("http_status") == 200),
+        "page_issue_count": page_issues,
+        "site_issue_count": site_issues,
+        "total_issue_count": page_issues + site_issues,
+        "google_index_status": "Not queried. Connect Search Console API for index inspection; this audit cannot force indexing.",
+    }
+    with open("index-audit-report.json", "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
+    if report["summary"]["total_issue_count"] > 0:
+        print("Technical issues were found; see index-audit-report.json")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
