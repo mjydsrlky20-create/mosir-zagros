@@ -181,6 +181,91 @@ function makeAITask(kind){
 async function copyAITask(){const v=$('aiPrompt').value.trim();if(!v)return alert('ابتدا یکی از مأموریت‌ها را انتخاب کن.');try{await navigator.clipboard.writeText(v);$('aiStatus').textContent='دستور کپی شد؛ حالا آن را در ChatGPT اجرا کن.'}catch(e){$('aiPrompt').focus();$('aiPrompt').select();$('aiStatus').textContent='متن انتخاب شد؛ از گزینه کپی مرورگر استفاده کن.'}}
 function refresh(){let n=Number(localStorage.getItem('mz_stock')||8000);$('stockView').textContent=n.toLocaleString('fa-IR')+' kg';$('stock').value=n;$('buyerCount').textContent=read('buyers').length.toLocaleString('fa-IR');$('followCount').textContent=read('follows').length.toLocaleString('fa-IR');$('buyersList').innerHTML=read('buyers').map(b=>'<div class="item"><b>'+esc(b.name)+'</b><br><span class="muted">'+esc(b.country)+' · '+esc(b.type)+' · '+esc(b.phone)+'</span></div>').join('')||'هنوز خریداری ثبت نشده است.';$('followList').innerHTML=read('follows').map(f=>'<div class="item"><b>'+esc(f.name)+'</b><br>'+esc(f.action)+'<br><span class="muted">'+esc(f.date)+'</span></div>').join('')||'پیگیری ثبت نشده است.';$('marketList').innerHTML=read('market').map(m=>'<div class="item">'+esc(m.price)+' تومان · '+esc(m.date)+'<br><span class="muted">'+esc(m.source)+'</span></div>').join('')}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* Mosir Zagros Index Auditor v1 — read-only diagnostics */
+const IB_BASE=location.href.split('#')[0].replace(/app\.html(?:\?.*)?$/,'');
+const IB_PAGES=[
+{path:'',label:'صفحه اصلی فارسی'},
+{path:'index-ar.html',label:'صفحه اصلی عربی'},
+{path:'wholesale.html',label:'عمده‌فروشی فارسی'},
+{path:'wholesale-en.html',label:'عمده‌فروشی انگلیسی'},
+{path:'wholesale-ar.html',label:'عمده‌فروشی عربی'},
+{path:'export.html',label:'صادرات فارسی'},
+{path:'export-en.html',label:'صادرات انگلیسی'},
+{path:'export-ar.html',label:'صادرات عربی'}
+];
+let ibLastReport=null;
+function ibMeta(doc,name){const n=doc.querySelector('meta[name="'+name+'"]');return n?(n.getAttribute('content')||''):''}
+async function ibFetch(path){const u=new URL(path,IB_BASE);const res=await fetch(u.href,{cache:'no-store',credentials:'same-origin'});return {res,url:u.href,text:await res.text()}}
+async function ibCheckPage(p){
+ const issues=[];const data={path:p.path||'/',label:p.label};
+ try{
+  const x=await ibFetch(p.path);data.status=x.res.status;data.ok=x.res.ok;
+  if(!x.res.ok)issues.push('پاسخ HTTP ناموفق: '+x.res.status);
+  const doc=new DOMParser().parseFromString(x.text,'text/html');
+  data.title=(doc.querySelector('title')?.textContent||'').trim();
+  data.description=ibMeta(doc,'description');data.robots=ibMeta(doc,'robots');
+  data.canonical=doc.querySelector('link[rel="canonical"]')?.getAttribute('href')||'';
+  data.lang=doc.documentElement.getAttribute('lang')||'';
+  data.h1=(doc.querySelector('h1')?.textContent||'').trim();
+  data.internalLinks=[...doc.querySelectorAll('a[href]')].filter(a=>{try{return new URL(a.href,IB_BASE).origin===location.origin}catch(e){return false}}).length;
+  if(!data.title)issues.push('عنوان صفحه وجود ندارد');
+  if(!data.description)issues.push('توضیحات متا وجود ندارد');
+  if(!data.robots)issues.push('متای robots مشخص نشده است');
+  else if(/noindex|none/i.test(data.robots))issues.push('متای robots مانع ایندکس است: '+data.robots);
+  if(!data.canonical)issues.push('canonical وجود ندارد');
+  else if(new URL(data.canonical,x.url).href!==x.url)issues.push('canonical به آدرس دیگری اشاره می‌کند');
+  if(!data.lang)issues.push('زبان html مشخص نشده است');
+  if(!data.h1)issues.push('تیتر H1 وجود ندارد');
+  if(data.internalLinks===0)issues.push('لینک داخلی قابل شناسایی پیدا نشد');
+ }catch(e){data.ok=false;data.status='خطای دریافت';issues.push('صفحه دریافت/خوانده نشد: '+(e.message||e))}
+ data.issues=issues;data.issueCount=issues.length;return data
+}
+async function runIndexAudit(){
+ const btn=$('ibScan');btn.disabled=true;btn.textContent='در حال بررسی…';$('ibStatus').textContent='در حال بررسی ۸ صفحه و فایل‌های راهنما؛ پنجره را نبند.';
+ try{
+  const results=[];
+  for(const p of IB_PAGES){results.push(await ibCheckPage(p));$('ibStatus').textContent='بررسی '+results.length+' از '+IB_PAGES.length+' صفحه انجام شد.'}
+  let sitemap={ok:false,urls:[],issues:[]},robots={ok:false,text:'',issues:[]};
+  try{
+   const x=await ibFetch('sitemap.xml');sitemap.ok=x.res.ok;sitemap.status=x.res.status;
+   const xml=new DOMParser().parseFromString(x.text,'application/xml');
+   if(xml.querySelector('parsererror'))sitemap.issues.push('ساختار XML معتبر نیست');
+   else sitemap.urls=[...xml.querySelectorAll('url > loc')].map(n=>n.textContent.trim());
+   if(!sitemap.ok)sitemap.issues.push('دریافت sitemap.xml ناموفق: '+x.res.status);
+   if(sitemap.urls.length===0)sitemap.issues.push('هیچ URLای در نقشه سایت پیدا نشد');
+   const expected=IB_PAGES.map(p=>new URL(p.path,IB_BASE).href);
+   const missing=expected.filter(u=>!sitemap.urls.includes(u));
+   if(missing.length)sitemap.issues.push(missing.length+' صفحه هدف در نقشه سایت نیست');
+  }catch(e){sitemap.issues.push('خطا در خواندن sitemap: '+e.message)}
+  try{
+   const x=await ibFetch('robots.txt');robots.ok=x.res.ok;robots.status=x.res.status;robots.text=x.text;
+   if(!robots.ok)robots.issues.push('دریافت robots.txt ناموفق: '+x.res.status);
+   else if(!/Sitemap:\\s*https?:\\/\\//i.test(x.text))robots.issues.push('نشانی sitemap در robots.txt معرفی نشده است');
+  }catch(e){robots.issues.push('خطا در خواندن robots.txt: '+e.message)}
+  const issues=results.reduce((n,r)=>n+r.issueCount,0)+sitemap.issues.length+robots.issues.length;
+  ibLastReport={createdAt:new Date().toISOString(),base:IB_BASE,pages:results,sitemap,robots,technicalIssueCount:issues,googleIndexStatus:'برای تشخیص دقیق به Google Search Console نیاز است'};
+  localStorage.setItem('mz_index_audit_v1',JSON.stringify(ibLastReport));
+  $('ibTotal').textContent=String(results.length);$('ibOk').textContent=String(results.filter(r=>r.ok).length);$('ibIssues').textContent=String(issues);
+  $('ibResults').innerHTML=results.map(r=>'<div class="item"><b>'+esc(r.label)+'</b> · '+(r.ok?'HTTP '+r.status:'<span style="color:#a33">'+esc(r.status)+'</span>')+'<br><span class="muted">عنوان: '+esc(r.title||'ندارد')+' · زبان: '+esc(r.lang||'نامشخص')+' · لینک داخلی: '+r.internalLinks+'</span><br>'+(r.issues.length?'<span style="color:#a33">'+r.issues.map(esc).join('؛ ')+'</span>':'<span style="color:#17624c">ایراد فنی آشکار در این بررسی پیدا نشد</span>')+'</div>').join('');
+  $('ibMap').innerHTML='<div class="item">sitemap.xml: '+(sitemap.ok?'دریافت شد':'ناموفق')+' · '+sitemap.urls.length+' آدرس<br><span class="muted">'+(sitemap.issues.length?sitemap.issues.map(esc).join('؛ '):'خطای ساختاری آشکار پیدا نشد')+'</span></div><div class="item">robots.txt: '+(robots.ok?'دریافت شد':'ناموفق')+'<br><span class="muted">'+(robots.issues.length?robots.issues.map(esc).join('؛ '):'دستور معرفی نقشه سایت پیدا شد')+'</span></div>';
+  const fixes=[];results.forEach(r=>r.issues.forEach(i=>fixes.push(r.label+' — '+i)));sitemap.issues.forEach(i=>fixes.push('نقشه سایت — '+i));robots.issues.forEach(i=>fixes.push('robots.txt — '+i));
+  $('ibFixes').innerHTML=fixes.length?'<ol>'+fixes.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ol>':'در این بررسی ایراد فنی آشکاری پیدا نشد. این به معنی ایندکس‌شدن در گوگل نیست.';
+  $('ibStatus').textContent='بررسی تمام شد · '+new Date(ibLastReport.createdAt).toLocaleString('fa-IR')+' · '+issues+' مورد نیازمند بررسی.';
+ }catch(e){$('ibStatus').textContent='اجرای بررسی با خطا متوقف شد: '+e.message}
+ finally{btn.disabled=false;btn.textContent='اجرای دوباره بررسی کامل'}
+}
+function downloadIndexAudit(){
+ if(!ibLastReport){try{ibLastReport=JSON.parse(localStorage.getItem('mz_index_audit_v1')||'null')}catch(e){}}
+ if(!ibLastReport)return alert('ابتدا بررسی را اجرا کن.');
+ const blob=new Blob([JSON.stringify(ibLastReport,null,2)],{type:'application/json;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mosir-zagros-index-audit.json';a.click();URL.revokeObjectURL(a.href)
+}
+try{
+ ibLastReport=JSON.parse(localStorage.getItem('mz_index_audit_v1')||'null');
+ if(ibLastReport){$('ibStatus').textContent='آخرین گزارش ذخیره‌شده: '+new Date(ibLastReport.createdAt).toLocaleString('fa-IR')+'؛ برای بررسی تازه دکمه اجرا را بزن.';$('ibOk').textContent=String((ibLastReport.pages||[]).filter(p=>p.ok).length);$('ibIssues').textContent=String(ibLastReport.technicalIssueCount??'—')}
+}catch(e){}
+
 refresh();if(location.hash&&$(location.hash.slice(1)))show(location.hash.slice(1),document.querySelector('.nav button'));
 let promptInstall;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstall=e;$('install').classList.remove('hidden')});$('install').addEventListener('click',async()=>{if(promptInstall){promptInstall.prompt();await promptInstall.userChoice;promptInstall=null;$('install').classList.add('hidden')}else alert('از منوی مرورگر گزینه Add to Home screen یا نصب برنامه را انتخاب کن.')});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
