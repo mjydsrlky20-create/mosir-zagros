@@ -14,7 +14,7 @@ on:
     - cron: "0 * * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: mosir-zagros-index-audit
@@ -27,6 +27,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Run safe automatic repairs
+        run: |
+          python scripts/auto_repair.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- sitemap.xml robots.txt; then
+            git add sitemap.xml robots.txt
+            git commit -m "Automated safe sitemap and robots repair"
+            git push
+          else
+            echo "No safe sitemap/robots repair needed."
+          fi
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
