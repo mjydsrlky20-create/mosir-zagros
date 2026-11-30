@@ -204,7 +204,7 @@ def main():
         "page_issue_count": page_issues,
         "site_issue_count": site_issues,
         "total_issue_count": page_issues + site_issues,
-        "google_index_status": "Not queried. Connect Search Console API for index inspection; this audit cannot force indexing.",
+        "google_index_status": ("Search Console inspected " + str(len(report["google_search_console"].get("inspections", []))) + " URLs; review per-URL verdicts below. Inspection does not request indexing." if report["google_search_console"].get("connected") else "Not queried. Add GSC_SERVICE_ACCOUNT_JSON and grant property access; this audit cannot force indexing."),
     }
     with open("index-audit-report.json", "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
