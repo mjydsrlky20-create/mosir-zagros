@@ -126,9 +126,17 @@ def main():
             description = parser.meta.get("description", "").strip()
             robots = parser.meta.get("robots", "").strip()
             canonical = parser.canonical[0] if parser.canonical else ""
+            base_parts = urllib.parse.urlsplit(BASE)
+            internal_links = 0
+            for href in parser.links:
+                target = urllib.parse.urlsplit(urllib.parse.urljoin(url, href))
+                if (target.scheme in ("http", "https")
+                        and target.netloc == base_parts.netloc
+                        and target.path.startswith(base_parts.path)):
+                    internal_links += 1
             item.update({"title": title, "description": description, "robots": robots,
                          "canonical": canonical, "language": parser.lang, "h1_count": parser.h1_count,
-                         "internal_link_count": sum(1 for h in parser.links if h.startswith("/") or h.startswith(BASE)),
+                         "internal_link_count": internal_links,
                          "hreflang_count": len(parser.hreflang)})
             if not title: item["issues"].append("Missing title")
             if not description: item["issues"].append("Missing meta description")
