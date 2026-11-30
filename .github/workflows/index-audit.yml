@@ -1,0 +1,51 @@
+name: Mosir Zagros Index Audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosir-zagros-index-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit public website
+        run: python scripts/index_audit.py
+      - name: Add summary to workflow
+        if: always()
+        run: |
+          if [ -f index-audit-report.json ]; then
+            python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+            import json
+            r=json.load(open("index-audit-report.json", encoding="utf-8"))
+            s=r["summary"]
+            print("# گزارش بازرس ایندکس موسیر زاگرس")
+            print(f"- زمان: {r['generated_at']}")
+            print(f"- صفحات بررسی‌شده: {s['pages_checked']}")
+            print(f"- پاسخ موفق HTTP 200: {s['http_200_pages']}")
+            print(f"- ایرادهای فنی: {s['total_issue_count']}")
+            print(f"- وضعیت ایندکس گوگل: {s['google_index_status']}")
+            PY
+          fi
+      - name: Save detailed report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mosir-zagros-index-audit
+          path: index-audit-report.json
+          if-no-files-found: warn
+          retention-days: 30
