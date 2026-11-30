@@ -30,10 +30,10 @@ def repair_sitemap():
     return added
 
 def repair_robots():
-    text = ROBOTS.read_text(encoding="utf-8") if ROBOTS.exists() else "User-agent: *\\nAllow: /\\n"
+    text = ROBOTS.read_text(encoding="utf-8") if ROBOTS.exists() else "User-agent: *\nAllow: /\n"
     directive = "Sitemap: " + BASE + "sitemap.xml"
     if directive.lower() not in text.lower():
-        text = text.rstrip() + "\\n\\n" + directive + "\\n"
+        text = text.rstrip() + "\n\n" + directive + "\n"
         ROBOTS.write_text(text, encoding="utf-8")
         return True
     return False
