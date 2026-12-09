@@ -1,4 +1,4 @@
-const CACHE='mosir-zagros-app-v2';
+const CACHE='mosir-zagros-app-v3';
 const CORE=['./','./index.html','./app.html','./manifest.webmanifest','./icon.svg'];
 
 self.addEventListener('install',event=>{
