@@ -1,4 +1,4 @@
-name: Mosir Zagros Index Audit
+name: Mosir Koohestan Index Audit
 
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
         if: always()
         run: |
           if [ -f index-audit-report.json ]; then
-            python -c 'import json; r=json.load(open("index-audit-report.json", encoding="utf-8")); s=r["summary"]; print("# گزارش بازرس ایندکس موسیر زاگرس\\n"); print("- زمان:", r["generated_at"]); print("- صفحات بررسی‌شده:", s["pages_checked"]); print("- پاسخ موفق HTTP 200:", s["http_200_pages"]); print("- ایرادهای فنی:", s["total_issue_count"]); print("- وضعیت ایندکس گوگل:", s["google_index_status"])' >> "$GITHUB_STEP_SUMMARY"
+            python -c 'import json; r=json.load(open("index-audit-report.json", encoding="utf-8")); s=r["summary"]; print("# گزارش بازرس ایندکس موسیر کوهستان\\n"); print("- زمان:", r["generated_at"]); print("- صفحات بررسی‌شده:", s["pages_checked"]); print("- پاسخ موفق HTTP 200:", s["http_200_pages"]); print("- ایرادهای فنی:", s["total_issue_count"]); print("- وضعیت ایندکس گوگل:", s["google_index_status"])' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Save detailed report
         if: always()
