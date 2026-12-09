@@ -5,7 +5,8 @@ import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
 PAGES = ["", "index-ar.html", "wholesale.html", "wholesale-en.html",
-         "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html"]
+         "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
+         "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html"]
 SITEMAP = Path("sitemap.xml")
 ROBOTS = Path("robots.txt")
 NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
