@@ -6,7 +6,7 @@
 
 1. در مخزن GitHub وارد **Settings → Pages** شوید.
 2. در بخش **Build and deployment**، گزینه **Deploy from a branch** را انتخاب کنید.
-3. شاخه `version-5-improvements` و پوشه `/(root)` را انتخاب و **Save** کنید.
+3. شاخه `main` و پوشه `/(root)` را انتخاب و **Save** کنید.
 4. پس از پایان انتشار، نشانی زیر در دسترس خواهد بود:
    https://mjydsrlky20-create.github.io/mosir-zagros/
 
