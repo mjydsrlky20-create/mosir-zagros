@@ -4,7 +4,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
-PAGES = ["", "index-ar.html", "wholesale.html", "wholesale-en.html",
+PAGES = ["", "index-ar.html", "index-en.html", "wholesale.html", "wholesale-en.html",
          "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
          "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html"]
 SITEMAP = Path("sitemap.xml")
