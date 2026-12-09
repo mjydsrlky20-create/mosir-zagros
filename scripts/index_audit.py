@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
 EXPECTED = [
-    "", "index-ar.html", "wholesale.html", "wholesale-en.html",
+    "", "index-ar.html", "index-en.html", "wholesale.html", "wholesale-en.html",
     "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
     "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html",
 ]
