@@ -75,6 +75,19 @@ def normalize(url):
     p = urllib.parse.urlsplit(url)
     return urllib.parse.urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path or "/", "", ""))
 
+def wait_for_expected_pages():
+    """Give GitHub Pages time to publish a just-pushed commit before auditing it."""
+    urls = [urllib.parse.urljoin(BASE, page) for page in EXPECTED]
+    pending = urls
+    for attempt in range(12):
+        pending = [url for url in urls if fetch(url)["status"] != 200]
+        if not pending:
+            return []
+        print(f"GitHub Pages deployment check {attempt + 1}/12: {len(pending)} page(s) not ready.")
+        if attempt < 11:
+            time.sleep(15)
+    return pending
+
 def main():
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -82,6 +95,12 @@ def main():
         "mode": "read-only; no site files are modified and no Google indexing is guaranteed",
         "pages": [], "sitemap": {}, "robots": {}, "summary": {},
     }
+    deployment_pending = wait_for_expected_pages()
+    report["deployment_wait"] = {
+        "unavailable_after_wait": deployment_pending,
+        "note": "The audit waits for the expected public pages to become HTTP 200 after a GitHub Pages push."
+    }
+
     sm_url = urllib.parse.urljoin(BASE, "sitemap.xml")
     sm = fetch(sm_url)
     sm_urls = []
