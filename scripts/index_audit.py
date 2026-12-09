@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only technical SEO and indexability audit for Mosir Zagros."""
+"""Read-only technical SEO and indexability audit for Mosir Koohestan."""
 import json
 import re
 import sys
@@ -15,9 +15,10 @@ BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
 EXPECTED = [
     "", "index-ar.html", "wholesale.html", "wholesale-en.html",
     "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
+    "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html",
 ]
 TIMEOUT = 25
-UA = "MosirZagrosIndexAuditor/1.0 (+https://github.com/mjydsrlky20-create/mosir-zagros)"
+UA = "MosirKoohestanIndexAuditor/1.0 (+https://github.com/mjydsrlky20-create/mosir-zagros)"
 
 class PageParser(HTMLParser):
     def __init__(self):
