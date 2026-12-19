@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Keep the sitemap and robots directive deterministic and accurate."""
+"""Keep sitemap, robots hints, and indexable-page discovery metadata consistent."""
 from pathlib import Path
+import re
 import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
@@ -35,7 +36,66 @@ def repair_robots():
         return True
     return False
 
+def repair_page_discovery_metadata():
+    """Add a crawlable brand icon as a share image and favicon on indexable pages."""
+    image_url = BASE + "icon.svg"
+    changed = []
+    for rel in PAGES:
+        path = Path("index.html" if rel == "" else rel)
+        if not path.exists():
+            continue
+        html = path.read_text(encoding="utf-8")
+        lang_match = re.search(r'<html\b[^>]*\blang=["\']([^"\']+)', html, re.I)
+        lang = lang_match.group(1).lower() if lang_match else "fa"
+        if lang.startswith("ar"):
+            alt = "شعار موسير كوهستان الرسمي"
+        elif lang.startswith("en"):
+            alt = "Official Mosir Koohestan brand mark"
+        else:
+            alt = "نشان رسمی برند موسیر کوهستان"
+
+        if not re.search(r'<link\b[^>]*\brel=["\'](?:shortcut )?icon["\']', html, re.I):
+            favicon = '<link rel="icon" type="image/svg+xml" href="icon.svg">'
+            if re.search(r'<link\b[^>]*\brel=["\']manifest["\'][^>]*>', html, re.I):
+                html = re.sub(r'(<link\b[^>]*\brel=["\']manifest["\'][^>]*>)',
+                              r'\1\n' + favicon, html, count=1, flags=re.I)
+            else:
+                html = re.sub(r'</head>', favicon + '\n</head>', html, count=1, flags=re.I)
+
+        share_tags = [
+            f'<meta property="og:image" content="{image_url}">',
+            f'<meta property="og:image:secure_url" content="{image_url}">',
+            '<meta property="og:image:type" content="image/svg+xml">',
+            '<meta property="og:image:width" content="512">',
+            '<meta property="og:image:height" content="512">',
+            f'<meta property="og:image:alt" content="{alt}">',
+            f'<meta name="twitter:image" content="{image_url}">',
+            f'<meta name="twitter:image:alt" content="{alt}">',
+        ]
+        for tag in share_tags:
+            key_match = re.search(r'<meta\b[^>]*(?:property|name)=["\']([^"\']+)["\'][^>]*>', tag, re.I)
+            key = key_match.group(1).lower() if key_match else ""
+            if key and not re.search(
+                r'<meta\b[^>]*(?:property|name)=["\']' + re.escape(key) + r'["\']',
+                html, re.I
+            ):
+                html = re.sub(r'</head>', tag + '\n</head>', html, count=1, flags=re.I)
+
+        if rel == "":
+            marker = '"alternateName": "Mosir Koohestan",'
+            logo = '"logo": "' + image_url + '",'
+            if marker in html and logo not in html:
+                html = html.replace(marker, marker + '\n  ' + logo, 1)
+
+        if html != path.read_text(encoding="utf-8"):
+            path.write_text(html, encoding="utf-8")
+            changed.append(rel or "index.html")
+    return changed
+
 if __name__ == "__main__":
     count = repair_sitemaps()
     robots_changed = repair_robots()
-    print(f"Auto-repair complete: synchronized sitemap URLs={count}; robots.txt changed={robots_changed}")
+    metadata_changed = repair_page_discovery_metadata()
+    print(f"Auto-repair complete: synchronized sitemap URLs={count}; robots.txt changed={robots_changed}; page metadata updated={len(metadata_changed)}")
+    if metadata_changed:
+        print("Updated pages: " + ", ".join(metadata_changed))

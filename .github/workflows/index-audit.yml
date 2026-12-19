@@ -41,7 +41,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet -- sitemap.xml sitemap.txt robots.txt; then
-            git add sitemap.xml sitemap.txt robots.txt
+            git add sitemap.xml sitemap.txt robots.txt *.html
             git commit -m "Automated sitemap and robots synchronization"
             git push
           else
