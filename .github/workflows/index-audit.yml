@@ -7,9 +7,13 @@ on:
     paths:
       - ".github/workflows/index-audit.yml"
       - "scripts/index_audit.py"
+      - "scripts/auto_repair.py"
       - "*.html"
       - "sitemap.xml"
+      - "sitemap.txt"
       - "robots.txt"
+      - "sw.js"
+      - "manifest.webmanifest"
   schedule:
     - cron: "0 * * * *"
 
@@ -36,12 +40,12 @@ jobs:
           python scripts/auto_repair.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- sitemap.xml robots.txt; then
-            git add sitemap.xml robots.txt
-            git commit -m "Automated safe sitemap and robots repair"
+          if ! git diff --quiet -- sitemap.xml sitemap.txt robots.txt; then
+            git add sitemap.xml sitemap.txt robots.txt
+            git commit -m "Automated sitemap and robots synchronization"
             git push
           else
-            echo "No safe sitemap/robots repair needed."
+            echo "No sitemap/robots repair needed."
           fi
       - name: Install optional Search Console client
         run: python -m pip install google-auth requests
@@ -53,13 +57,13 @@ jobs:
         if: always()
         run: |
           if [ -f index-audit-report.json ]; then
-            python -c 'import json; r=json.load(open("index-audit-report.json", encoding="utf-8")); s=r["summary"]; print("# گزارش بازرس ایندکس موسیر کوهستان\\n"); print("- زمان:", r["generated_at"]); print("- صفحات بررسی‌شده:", s["pages_checked"]); print("- پاسخ موفق HTTP 200:", s["http_200_pages"]); print("- ایرادهای فنی:", s["total_issue_count"]); print("- وضعیت ایندکس گوگل:", s["google_index_status"])' >> "$GITHUB_STEP_SUMMARY"
+            python -c 'import json; r=json.load(open("index-audit-report.json", encoding="utf-8")); s=r["summary"]; print("# گزارش بازرس ایندکس موسیر کوهستان\n"); print("- زمان:", r["generated_at"]); print("- صفحات بررسی‌شده:", s["pages_checked"]); print("- پاسخ موفق HTTP 200:", s["http_200_pages"]); print("- ایرادهای فنی:", s["total_issue_count"]); print("- وضعیت ایندکس گوگل:", s["google_index_status"])' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Save detailed report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mosir-zagros-index-audit
+          name: mosir-koohestan-index-audit
           path: index-audit-report.json
           if-no-files-found: warn
           retention-days: 30
