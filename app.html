@@ -191,13 +191,21 @@ label{font-size:15px;line-height:1.7}
 </main>
 <nav class="nav"><button class="active" onclick="show('home',this)"><span>⌂</span>خانه</button><button onclick="show('inventory',this)"><span>📦</span>موجودی</button><button onclick="show('buyers',this)"><span>🌍</span>خریداران</button><button onclick="show('follow',this)"><span>📅</span>پیگیری</button><button onclick="show('quote',this)"><span>🧾</span>پیشنهاد</button></nav>
 <script>
-const $=id=>document.getElementById(id);const read=k=>JSON.parse(localStorage.getItem('mz_'+k)||'[]');const write=(k,v)=>localStorage.setItem('mz_'+k,JSON.stringify(v));
+const $=id=>document.getElementById(id);const read=k=>{try{const v=JSON.parse(localStorage.getItem('mz_'+k)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}};const write=(k,v)=>localStorage.setItem('mz_'+k,JSON.stringify(v));
 function show(id,btn){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==id));document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');location.hash=id;refresh()}
-function saveStock(){const raw=$('stock').value.trim();if(raw==='')return alert('مقدار موجودی را وارد کن.');let n=Math.max(0,Number(raw)||0);localStorage.setItem('mz_stock',n);refresh();alert('موجودی ذخیره شد.')}
+function saveStock(){const raw=$('stock').value.trim();if(raw==='')return alert('مقدار موجودی را وارد کن.');const n=Number(raw);if(!Number.isFinite(n)||n<0)return alert('مقدار موجودی باید یک عدد معتبر و صفر یا بیشتر باشد.');localStorage.setItem('mz_stock',String(n));refresh();alert('موجودی ذخیره شد.')}
 function addBuyer(){if(!$('bname').value.trim())return alert('نام خریدار را وارد کن.');let a=read('buyers');a.push({name:$('bname').value.trim(),country:$('bcountry').value,phone:$('bphone').value,type:$('btype').value,note:$('bnote').value});write('buyers',a);['bname','bcountry','bphone','bnote'].forEach(x=>$(x).value='');refresh()}
 function addFollow(){if(!$('fname').value.trim())return alert('نام خریدار را وارد کن.');let a=read('follows');a.push({name:$('fname').value,action:$('faction').value,date:$('fdate').value});write('follows',a);['fname','faction','fdate'].forEach(x=>$(x).value='');refresh()}
 function addMarket(){let a=read('market');a.unshift({price:$('mprice').value,source:$('msource').value,date:new Date().toLocaleDateString('fa-IR')});write('market',a);$('mprice').value='';$('msource').value='';refresh()}
-function makeQuote(){let t='درخواست همکاری و پیشنهاد فروش موسیر خشک پلاک صادراتی\nخریدار: '+($('qbuyer').value||'—')+'\nمقدار: '+($('qqty').value||'—')+' کیلوگرم\nقیمت هر کیلو: '+($('qprice').value||'پس از استعلام')+'\nمقصد: '+($('qdest').value||'—')+'\nبرای بررسی شرایط تحویل و معامله لطفاً پاسخ دهید.';$('quoteResult').innerHTML='<p>متن پیشنهاد آماده شد.</p><button onclick="navigator.clipboard.writeText('+JSON.stringify(t)+').then(()=>alert(\'کپی شد\'))">کپی پیام</button> <a class="btn light" href="https://wa.me/?text='+encodeURIComponent(t)+'" target="_blank">اشتراک‌گذاری</a>'}
+function makeQuote(){
+ const t='درخواست همکاری و پیشنهاد فروش موسیر خشک پلاک صادراتی\\nخریدار: '+($('qbuyer').value.trim()||'—')+'\\nمقدار: '+($('qqty').value.trim()||'—')+' کیلوگرم\\nقیمت هر کیلو: '+($('qprice').value.trim()||'پس از استعلام')+'\\nمقصد: '+($('qdest').value.trim()||'—')+'\\nبرای بررسی شرایط تحویل و معامله لطفاً پاسخ دهید.';
+ const box=$('quoteResult');box.replaceChildren();
+ const note=document.createElement('p');note.textContent='متن پیشنهاد آماده شد.';box.append(note);
+ const copy=document.createElement('button');copy.type='button';copy.className='btn';copy.textContent='کپی پیام';
+ copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(t);alert('کپی شد')}catch(e){const area=document.createElement('textarea');area.value=t;box.append(area);area.select();document.execCommand('copy');area.remove();alert('متن کپی شد')}});
+ const share=document.createElement('a');share.className='btn light';share.textContent='اشتراک‌گذاری';share.href='https://wa.me/?text='+encodeURIComponent(t);share.target='_blank';share.rel='noopener noreferrer';
+ box.append(copy,document.createTextNode(' '),share);
+}
 function makeAITask(kind){
  const focus=($('aiFocus').value||'عراق و اقلیم کردستان').trim();
  const stockValue=localStorage.getItem('mz_stock'); const stockText=stockValue===null?'هنوز در پنل ثبت نشده؛ ظرفیت تأمین را محدود فرض نکن':Number(stockValue).toLocaleString('fa-IR')+' کیلوگرم (عدد ثبت‌شده، نه سقف ظرفیت تأمین)';
