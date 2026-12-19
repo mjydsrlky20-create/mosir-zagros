@@ -2,6 +2,7 @@
 """Keep sitemap, robots hints, and indexable-page discovery metadata consistent."""
 from pathlib import Path
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
@@ -16,12 +17,27 @@ ROBOTS = Path("robots.txt")
 NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 ET.register_namespace("", NS)
 
+def latest_page_change_date(page):
+    """Return the actual latest Git commit date for a page, not today's date."""
+    path = "index.html" if page == "" else page
+    try:
+        result = subprocess.run(
+            ["git", "log", "-1", "--format=%cs", "--", path],
+            capture_output=True, text=True, check=True
+        )
+        return result.stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
 def repair_sitemaps():
-    urls = [BASE + page for page in PAGES]
     root = ET.Element(f"{{{NS}}}urlset")
-    for url in urls:
+    for page in PAGES:
+        url = BASE + page
         node = ET.SubElement(root, f"{{{NS}}}url")
         ET.SubElement(node, f"{{{NS}}}loc").text = url
+        lastmod = latest_page_change_date(page)
+        if lastmod:
+            ET.SubElement(node, f"{{{NS}}}lastmod").text = lastmod
     ET.indent(root, space="  ")
     ET.ElementTree(root).write(SITEMAP, encoding="utf-8", xml_declaration=True)
     SITEMAP_TXT.write_text("\n".join(urls) + "\n", encoding="utf-8")
