@@ -12,11 +12,13 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
+# Pages intended for Google indexing. The HTML sitemap is navigation-only.
 EXPECTED = [
     "", "index-ar.html", "index-en.html", "wholesale.html", "wholesale-en.html",
     "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
-    "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html",
+    "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sell-mosir.html",
 ]
+AUXILIARY = ["sitemap.html"]
 TIMEOUT = 25
 UA = "MosirKoohestanIndexAuditor/1.0 (+https://github.com/mjydsrlky20-create/mosir-zagros)"
 
@@ -116,9 +118,14 @@ def main():
         except Exception as e:
             sm_errors.append("Invalid sitemap XML: " + str(e))
     expected_urls = [urllib.parse.urljoin(BASE, p) for p in EXPECTED]
-    missing = [u for u in expected_urls if normalize(u) not in {normalize(x) for x in sm_urls}]
+    expected_normalized = {normalize(x) for x in expected_urls}
+    sitemap_normalized = {normalize(x) for x in sm_urls}
+    missing = [u for u in expected_urls if normalize(u) not in sitemap_normalized]
+    unexpected = [u for u in sm_urls if normalize(u) not in expected_normalized]
     if missing:
-        sm_errors.append(f"{len(missing)} expected page(s) missing from sitemap")
+        sm_errors.append(f"{len(missing)} expected indexable page(s) missing from sitemap")
+    if unexpected:
+        sm_errors.append(f"{len(unexpected)} unexpected or non-indexable URL(s) included in sitemap")
     report["sitemap"] = {"url": sm_url, "http_status": sm["status"], "url_count": len(sm_urls),
                          "expected_pages_missing": missing, "issues": sm_errors}
 
@@ -131,7 +138,9 @@ def main():
     report["robots"] = {"url": rb_url, "http_status": rb["status"], "sitemap_directive_found": "sitemap:" in rb_text.lower(), "issues": rb_issues}
 
     # Check every expected URL plus any additional URL listed in the sitemap.
-    targets = list(dict.fromkeys(expected_urls + sm_urls))
+    auxiliary_urls = [urllib.parse.urljoin(BASE, page) for page in AUXILIARY]
+    targets = list(dict.fromkeys(expected_urls + auxiliary_urls + sm_urls))
+    indexable_normalized = {normalize(u) for u in expected_urls}
     for url in targets:
         item = {"url": url, "issues": []}
         result = fetch(url)
@@ -160,7 +169,8 @@ def main():
                          "hreflang_count": len(parser.hreflang)})
             if not title: item["issues"].append("Missing title")
             if not description: item["issues"].append("Missing meta description")
-            if re.search(r"\b(noindex|none)\b", robots, re.I): item["issues"].append("Robots meta blocks indexing: " + robots)
+            if re.search(r"\b(noindex|none)\b", robots, re.I) and normalize(url) in indexable_normalized:
+                item["issues"].append("Robots meta blocks indexing: " + robots)
             if not robots: item["issues"].append("Robots meta not explicitly set (review)")
             if not canonical: item["issues"].append("Missing canonical")
             elif normalize(urllib.parse.urljoin(url, canonical)) != normalize(url):
