@@ -156,9 +156,32 @@ def main():
     rb = fetch(rb_url)
     rb_text = rb["body"].decode("utf-8", "replace")
     rb_issues = []
-    if rb["status"] != 200: rb_issues.append(f"robots.txt returned HTTP {rb['status']}")
-    if "sitemap:" not in rb_text.lower(): rb_issues.append("Sitemap directive not found in robots.txt")
-    report["robots"] = {"url": rb_url, "http_status": rb["status"], "sitemap_directive_found": "sitemap:" in rb_text.lower(), "issues": rb_issues}
+    if rb["status"] != 200: rb_issues.append(f"Project-path robots.txt returned HTTP {rb['status']}")
+    if "sitemap:" not in rb_text.lower(): rb_issues.append("Sitemap directive not found in project-path robots.txt")
+    origin = urllib.parse.urlsplit(BASE)
+    host_root_robots_url = urllib.parse.urlunsplit((origin.scheme, origin.netloc, "/robots.txt", "", ""))
+    host_rb = fetch(host_root_robots_url)
+    host_rb_text = host_rb["body"].decode("utf-8", "replace")
+    report["robots"] = {
+        "project_path_url": rb_url,
+        "project_path_http_status": rb["status"],
+        "project_path_sitemap_directive_found": "sitemap:" in rb_text.lower(),
+        "host_root_url": host_root_robots_url,
+        "host_root_http_status": host_rb["status"],
+        "host_root_sitemap_directive_found": "sitemap:" in host_rb_text.lower(),
+        "note": "This is a GitHub Pages project site under /mosir-zagros/. Google reads robots.txt from the host root, not from this project subdirectory. A 404 at host root means no robots restrictions by default; submit the project sitemap directly in Search Console.",
+        "issues": rb_issues
+    }
+    if host_rb["status"] != 200:
+        report["warnings"].append({
+            "url": host_root_robots_url,
+            "warning": "No host-root robots.txt detected. The project-path robots.txt is not the controlling robots file for a GitHub Pages project site; this does not block crawling by itself."
+        })
+    elif "sitemap:" not in host_rb_text.lower():
+        report["warnings"].append({
+            "url": host_root_robots_url,
+            "warning": "Host-root robots.txt does not advertise the project sitemap; submit sitemap.xml directly in Search Console."
+        })
 
     # Check every expected URL plus any additional URL listed in the sitemap.
     auxiliary_urls = [urllib.parse.urljoin(BASE, page) for page in AUXILIARY]
