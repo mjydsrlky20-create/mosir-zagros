@@ -1,6 +1,14 @@
 # موسیر کوهستان | Mosir Koohestan
 
-وب‌سایت معرفی و دریافت درخواست خرید عمده موسیر خشک پلاک صادراتی.
+وب‌سایت رسمی موسیر کوهستان برای معرفی و دریافت درخواست خرید عمده موسیر خشک پلاک ایرانی.
+
+**وب‌سایت رسمی:** https://mjydsrlky20-create.github.io/mosir-zagros/
+
+- [خرید عمده فارسی](https://mjydsrlky20-create.github.io/mosir-zagros/wholesale.html)
+- [صادرات فارسی](https://mjydsrlky20-create.github.io/mosir-zagros/export.html)
+- [English wholesale](https://mjydsrlky20-create.github.io/mosir-zagros/wholesale-en.html)
+- [Arabic wholesale](https://mjydsrlky20-create.github.io/mosir-zagros/wholesale-ar.html)
+- [نقشه سایت XML](https://mjydsrlky20-create.github.io/mosir-zagros/sitemap.xml)
 
 ## انتشار با GitHub Pages (بدون Cloudflare)
 
@@ -15,7 +23,8 @@
 - صفحه فارسی و انگلیسی
 - فرم استعلام که پیام را در واتساپ باز می‌کند؛ اطلاعات فرم در سرور ذخیره نمی‌شود.
 - اطلاعات قیمت به‌صورت «پس از استعلام»
-- فایل‌های `robots.txt` و `sitemap.xml`
+- فایل `sitemap.xml` با ۱۳ صفحه هدف برای ایندکس
+- نقشه `robots.txt` داخل مسیر پروژه قرار دارد؛ برای GitHub Pages پروژه‌ای، گوگل فایل robots را از ریشه میزبان می‌خواند. نقشه سایت را مستقیماً در Search Console ثبت کنید.
 - تصاویر واقعی محصول باید در پوشه `images/` قرار گیرند؛ تصاویر جایگزین فعلی صرفاً حالت نبود فایل را پوشش می‌دهند.
 
 ## انتشار و به‌روزرسانی
@@ -24,4 +33,6 @@
 
 ---
 
-Static site for wholesale dried Persian shallot (Mosir Plak).
+Official website of Mosir Koohestan for wholesale Iranian dried plak shallot supply.
+
+Website: https://mjydsrlky20-create.github.io/mosir-zagros/
