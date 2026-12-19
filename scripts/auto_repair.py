@@ -1,34 +1,31 @@
 #!/usr/bin/env python3
-"""Repair only deterministic sitemap/robots omissions; never edits page content."""
+"""Repair deterministic sitemap/robots omissions without editing page content."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
-PAGES = ["", "index-ar.html", "index-en.html", "wholesale.html", "wholesale-en.html",
-         "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
-         "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html"]
+PAGES = [
+    "", "index-ar.html", "index-en.html", "wholesale.html", "wholesale-en.html",
+    "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
+    "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sitemap.html",
+    "sell-mosir.html",
+]
 SITEMAP = Path("sitemap.xml")
+SITEMAP_TXT = Path("sitemap.txt")
 ROBOTS = Path("robots.txt")
 NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 ET.register_namespace("", NS)
 
-def repair_sitemap():
-    if not SITEMAP.exists():
-        root = ET.Element(f"{{{NS}}}urlset")
-    else:
-        root = ET.parse(SITEMAP).getroot()
-    existing = {e.text.strip() for e in root.iter() if e.tag.endswith("}loc") and e.text}
-    added = 0
-    for page in PAGES:
-        url = BASE + page
-        if url not in existing:
-            node = ET.SubElement(root, f"{{{NS}}}url")
-            ET.SubElement(node, f"{{{NS}}}loc").text = url
-            added += 1
-    if added:
-        ET.indent(root, space="  ")
-        ET.ElementTree(root).write(SITEMAP, encoding="utf-8", xml_declaration=True)
-    return added
+def repair_sitemaps():
+    urls = [BASE + page for page in PAGES]
+    root = ET.Element(f"{{{NS}}}urlset")
+    for url in urls:
+        node = ET.SubElement(root, f"{{{NS}}}url")
+        ET.SubElement(node, f"{{{NS}}}loc").text = url
+    ET.indent(root, space="  ")
+    ET.ElementTree(root).write(SITEMAP, encoding="utf-8", xml_declaration=True)
+    SITEMAP_TXT.write_text("\n".join(urls) + "\n", encoding="utf-8")
+    return len(urls)
 
 def repair_robots():
     text = ROBOTS.read_text(encoding="utf-8") if ROBOTS.exists() else "User-agent: *\nAllow: /\n"
@@ -40,6 +37,6 @@ def repair_robots():
     return False
 
 if __name__ == "__main__":
-    added = repair_sitemap()
+    count = repair_sitemaps()
     robots_changed = repair_robots()
-    print(f"Auto-repair complete: sitemap URLs added={added}; robots.txt changed={robots_changed}")
+    print(f"Auto-repair complete: synchronized sitemap URLs={count}; robots.txt changed={robots_changed}")
