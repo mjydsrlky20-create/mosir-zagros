@@ -78,14 +78,31 @@ def normalize(url):
     return urllib.parse.urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path or "/", "", ""))
 
 def wait_for_expected_pages():
-    """Give GitHub Pages time to publish a just-pushed commit before auditing it."""
+    """Wait until Pages serves every target and the exact current sitemap."""
     urls = [urllib.parse.urljoin(BASE, page) for page in EXPECTED]
-    pending = urls
+    expected_set = {normalize(url) for url in urls}
+    sitemap_url = urllib.parse.urljoin(BASE, "sitemap.xml")
+    pending = urls + [sitemap_url]
     for attempt in range(12):
         pending = [url for url in urls if fetch(url)["status"] != 200]
+        sitemap = fetch(sitemap_url)
+        sitemap_matches = False
+        if sitemap["status"] == 200:
+            try:
+                root = ET.fromstring(sitemap["body"])
+                published = {
+                    normalize(node.text.strip())
+                    for node in root.iter()
+                    if (node.tag.endswith("}loc") or node.tag == "loc") and node.text
+                }
+                sitemap_matches = published == expected_set
+            except Exception:
+                sitemap_matches = False
+        if not sitemap_matches:
+            pending.append(sitemap_url + " (waiting for the current 13-URL sitemap)")
         if not pending:
             return []
-        print(f"GitHub Pages deployment check {attempt + 1}/12: {len(pending)} page(s) not ready.")
+        print(f"GitHub Pages deployment check {attempt + 1}/12: {len(pending)} item(s) not ready.")
         if attempt < 11:
             time.sleep(15)
     return pending
