@@ -35,6 +35,8 @@ class PageParser(HTMLParser):
         self.lang = ""
         self.hreflang = []
         self.links = []
+        self.og_url = ""
+        self.og_image = ""
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "html":
@@ -46,6 +48,10 @@ class PageParser(HTMLParser):
             self.in_h1 = True
         if tag == "meta" and a.get("name"):
             self.meta[a["name"].lower()] = a.get("content", "")
+        if tag == "meta" and a.get("property", "").lower() == "og:url":
+            self.og_url = a.get("content", "")
+        if tag == "meta" and a.get("property", "").lower() == "og:image":
+            self.og_image = a.get("content", "")
         if tag == "link" and "canonical" in a.get("rel", "").lower().split():
             self.canonical.append(a.get("href", ""))
         if tag == "link" and a.get("hreflang"):
@@ -112,7 +118,7 @@ def main():
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "site": BASE,
         "mode": "read-only; no site files are modified and no Google indexing is guaranteed",
-        "pages": [], "sitemap": {}, "robots": {}, "summary": {},
+        "pages": [], "sitemap": {}, "robots": {}, "summary": {}, "warnings": [],
     }
     deployment_pending = wait_for_expected_pages()
     report["deployment_wait"] = {
@@ -158,6 +164,11 @@ def main():
     auxiliary_urls = [urllib.parse.urljoin(BASE, page) for page in AUXILIARY]
     targets = list(dict.fromkeys(expected_urls + auxiliary_urls + sm_urls))
     indexable_normalized = {normalize(u) for u in expected_urls}
+    known_site_paths = set(EXPECTED + AUXILIARY + [
+        "app.html", "index.html", "robots.txt", "sitemap.xml", "sitemap.txt",
+        "sw.js", "manifest.webmanifest", "icon.svg"
+    ])
+    page_records = {}
     for url in targets:
         item = {"url": url, "issues": []}
         result = fetch(url)
@@ -183,7 +194,15 @@ def main():
             item.update({"title": title, "description": description, "robots": robots,
                          "canonical": canonical, "language": parser.lang, "h1_count": parser.h1_count,
                          "internal_link_count": internal_links,
-                         "hreflang_count": len(parser.hreflang)})
+                         "hreflang_count": len(parser.hreflang),
+                         "og_url": parser.og_url, "og_image_present": bool(parser.og_image)})
+            page_records[normalize(url)] = {
+                "hreflang": parser.hreflang,
+                "links": parser.links,
+                "og_url": parser.og_url,
+                "title": title,
+                "description": description
+            }
             if not title: item["issues"].append("Missing title")
             if not description: item["issues"].append("Missing meta description")
             if re.search(r"\b(noindex|none)\b", robots, re.I) and normalize(url) in indexable_normalized:
@@ -192,6 +211,10 @@ def main():
             if not canonical: item["issues"].append("Missing canonical")
             elif normalize(urllib.parse.urljoin(url, canonical)) != normalize(url):
                 item["issues"].append("Canonical does not point to this URL")
+            if parser.og_url and canonical and normalize(parser.og_url) != normalize(urllib.parse.urljoin(url, canonical)):
+                item["issues"].append("og:url does not match canonical URL")
+            if normalize(url) in indexable_normalized and not parser.og_image:
+                report["warnings"].append({"url": url, "warning": "Missing og:image; add a genuine product photo when available."})
             if not parser.lang: item["issues"].append("Missing html lang attribute")
             if parser.h1_count == 0: item["issues"].append("Missing H1")
             if item["internal_link_count"] == 0: item["issues"].append("No obvious internal links found")
@@ -200,6 +223,52 @@ def main():
         report["pages"].append(item)
         time.sleep(0.15)
 
+
+    # Validate crawlable internal links and reciprocal language alternates.
+    title_owners = {}
+    description_owners = {}
+    for item in report["pages"]:
+        url = item["url"]
+        record = page_records.get(normalize(url), {})
+        title = record.get("title", "")
+        description = record.get("description", "")
+        if title:
+            title_owners.setdefault(title, []).append(url)
+        if description:
+            description_owners.setdefault(description, []).append(url)
+        for href in record.get("links", []):
+            target = urllib.parse.urlsplit(urllib.parse.urljoin(url, href))
+            if target.scheme not in ("http", "https") or target.netloc.lower() != urllib.parse.urlsplit(BASE).netloc.lower():
+                continue
+            base_path = urllib.parse.urlsplit(BASE).path
+            if not target.path.startswith(base_path):
+                continue
+            relative_path = target.path[len(base_path):].strip("/")
+            if relative_path == "index.html":
+                item["issues"].append("Internal link points to duplicate /index.html instead of canonical homepage")
+            elif relative_path not in known_site_paths:
+                item["issues"].append("Broken internal link target: " + target.path)
+        for alt in record.get("hreflang", []):
+            alt_url = normalize(urllib.parse.urljoin(url, alt.get("href", "")))
+            if alt.get("lang", "").lower() == "x-default":
+                continue
+            if alt_url not in page_records:
+                item["issues"].append("hreflang target is not in the audited page set: " + alt.get("href", ""))
+            elif normalize(url) not in {
+                normalize(urllib.parse.urljoin(alt_url, x.get("href", "")))
+                for x in page_records[alt_url].get("hreflang", [])
+            }:
+                item["issues"].append("hreflang is not reciprocal on target: " + alt.get("href", ""))
+    for urls in title_owners.values():
+        if len(urls) > 1:
+            for item in report["pages"]:
+                if item["url"] in urls:
+                    item["issues"].append("Duplicate title shared by: " + ", ".join(urls))
+    for urls in description_owners.values():
+        if len(urls) > 1:
+            for item in report["pages"]:
+                if item["url"] in urls:
+                    item["issues"].append("Duplicate meta description shared by: " + ", ".join(urls))
 
     # Optional Google Search Console URL Inspection (read-only).
     # Requires a service-account JSON in GSC_SERVICE_ACCOUNT_JSON and that
