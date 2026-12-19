@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Repair deterministic sitemap/robots omissions without editing page content."""
 from pathlib import Path
+from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 
 BASE = "https://mjydsrlky20-create.github.io/mosir-zagros/"
@@ -19,9 +20,11 @@ ET.register_namespace("", NS)
 def repair_sitemaps():
     urls = [BASE + page for page in PAGES]
     root = ET.Element(f"{{{NS}}}urlset")
+    lastmod = datetime.now(timezone.utc).date().isoformat()
     for url in urls:
         node = ET.SubElement(root, f"{{{NS}}}url")
         ET.SubElement(node, f"{{{NS}}}loc").text = url
+        ET.SubElement(node, f"{{{NS}}}lastmod").text = lastmod
     ET.indent(root, space="  ")
     ET.ElementTree(root).write(SITEMAP, encoding="utf-8", xml_declaration=True)
     SITEMAP_TXT.write_text("\n".join(urls) + "\n", encoding="utf-8")
