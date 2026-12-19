@@ -30,6 +30,7 @@ def latest_page_change_date(page):
         return None
 
 def repair_sitemaps():
+    urls = [BASE + page for page in PAGES]
     root = ET.Element(f"{{{NS}}}urlset")
     for page in PAGES:
         url = BASE + page
