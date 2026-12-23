@@ -1,0 +1,69 @@
+name: Mosir Koohestan Lighthouse Audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run mobile Lighthouse audits
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          mkdir -p reports
+          while IFS="|" read -r name url; do
+            echo "Auditing $name"
+            npx --yes lighthouse@12.8.2 "$url" \
+              --chrome-path="$CHROME_PATH" \
+              --chrome-flags="--headless --no-sandbox" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --output=json --output=html \
+              --output-path="reports/$name-mobile" \
+              --quiet
+          done <<'EOF'
+          home|https://mjydsrlky20-create.github.io/mosir-zagros/
+          wholesale|https://mjydsrlky20-create.github.io/mosir-zagros/wholesale.html
+          export|https://mjydsrlky20-create.github.io/mosir-zagros/export.html
+          sell|https://mjydsrlky20-create.github.io/mosir-zagros/sell-mosir.html
+          EOF
+
+      - name: Create score summary
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const rows = [];
+          for (const name of ['home','wholesale','export','sell']) {
+            const file = path.join('reports', name + '-mobile.report.json');
+            const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const c = d.categories || {};
+            const score = k => c[k]?.score == null ? 'N/A' : Math.round(c[k].score * 100);
+            rows.push({page:name, performance:score('performance'), accessibility:score('accessibility'), best_practices:score('best-practices'), seo:score('seo')});
+          }
+          const md = ['| Page | Performance | Accessibility | Best practices | SEO |','|---|---:|---:|---:|---:|',...rows.map(r=>`| ${r.page} | ${r.performance} | ${r.accessibility} | ${r.best_practices} | ${r.seo} |`)].join('\n');
+          fs.writeFileSync('reports/SUMMARY.md', md);
+          console.log(md);
+          NODE
+
+      - name: Upload Lighthouse reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: mosir-koohestan-lighthouse-mobile
+          path: reports/
+          retention-days: 30
