@@ -1,6 +1,9 @@
 name: Mosir Koohestan Lighthouse Audit
 
 on:
+  push:
+    paths:
+      - '.github/workflows/lighthouse-audit.yml'
   workflow_dispatch:
   schedule:
     - cron: "30 5 * * 1"
