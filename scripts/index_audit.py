@@ -18,7 +18,7 @@ EXPECTED = [
     "wholesale-ar.html", "export.html", "export-en.html", "export-ar.html",
     "buy-mosir.html", "price-mosir.html", "mosir-plak.html", "sell-mosir.html",
 ]
-AUXILIARY = ["sitemap.html"]
+AUXILIARY = ["sitemap.html", "gallery.html", "gallery-en.html", "gallery-ar.html"]
 TIMEOUT = 25
 UA = "MosirKoohestanIndexAuditor/1.0 (+https://github.com/mjydsrlky20-create/mosir-zagros)"
 
